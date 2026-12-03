@@ -47,13 +47,6 @@
 			<classifier>mule-plugin</classifier>
 		</dependency>
 		<dependency>
-			<groupId>90c8eca4-dc2e-45fe-870f-ae4f967242a8</groupId>
-			<artifactId>archivos-sapi</artifactId>
-			<version>1.0.0</version>
-			<classifier>raml</classifier>
-			<type>zip</type>
-		</dependency>
-		<dependency>
 			<groupId>org.mule.modules</groupId>
 			<artifactId>mule-apikit-module</artifactId>
 			<version>1.11.11</version>
@@ -64,6 +57,13 @@
 			<artifactId>mule-ftp-connector</artifactId>
 			<version>3.0.0</version>
 			<classifier>mule-plugin</classifier>
+		</dependency>
+		<dependency>
+			<groupId>90c8eca4-dc2e-45fe-870f-ae4f967242a8</groupId>
+			<artifactId>archivos-sapi</artifactId>
+			<version>1.0.1</version>
+			<classifier>raml</classifier>
+			<type>zip</type>
 		</dependency>
 	</dependencies>
 

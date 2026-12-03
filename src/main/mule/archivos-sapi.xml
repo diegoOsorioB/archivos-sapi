@@ -3,7 +3,7 @@
     <http:listener-config name="archivos-sapi-httpListenerConfig">
         <http:listener-connection host="0.0.0.0" port="8083" />
     </http:listener-config>
-    <apikit:config name="archivos-sapi-config" api="resource::90c8eca4-dc2e-45fe-870f-ae4f967242a8:archivos-sapi:1.0.0:raml:zip:archivos-sapi.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    <apikit:config name="archivos-sapi-config" api="resource::90c8eca4-dc2e-45fe-870f-ae4f967242a8:archivos-sapi:1.0.1:raml:zip:archivos-sapi.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
     <flow name="archivos-sapi-main">
         <http:listener config-ref="archivos-sapi-httpListenerConfig" path="/api/*">
             <http:response statusCode="#[vars.httpStatus default 201]">
@@ -125,6 +125,6 @@ output application/json
     </flow>
     <flow name="post:\archivos:application\json:archivos-sapi-config">
         <logger level="INFO" message="post:\archivos:application\json:archivos-sapi-config" />
-		<flow-ref doc:name="Flow Reference" doc:id="844e649b-f63f-4c5a-ba58-677be91b9c1e" name="post-archivosFlow"/>
+        <flow-ref doc:name="Flow Reference" doc:id="844e649b-f63f-4c5a-ba58-677be91b9c1e" name="post-archivosFlow" />
     </flow>
 </mule>
