@@ -1,0 +1,13 @@
+%dw 2.0
+
+type auto_75edfd9a_45b8_4b8f_8d0c_2bcc06d11d4e_Output_Payload = {
+  nombreArchivo: String, 
+  estado: "GUARDADO", 
+  proveedor: String, 
+  destino: String, 
+  mensaje: String, 
+  idEjecucion: String, 
+  tipoArchivo: String, 
+  _?: Any
+}
+

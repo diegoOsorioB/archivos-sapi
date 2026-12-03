@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd">
+	
+	
+	<ftp:config name="FTP_Config">
+    <ftp:connection
+        host="${ftp.host}"
+        port="${ftp.port}"
+        username="${ftp.user}"
+        password="${ftp.password}" responseTimeout="30"/>
+</ftp:config>
+	<configuration-properties doc:name="Configuration properties" doc:id="cea76e2b-6b7e-4152-89a9-fd925fa39795" file="config/dev-properties.yaml" />
+	
+</mule>

@@ -1,0 +1,10 @@
+%dw 2.0
+
+type auto_75edfd9a_45b8_4b8f_8d0c_2bcc06d11d4e_Input_Payload = {|
+  nombreArchivo: String, 
+  contenido: String, 
+  proveedor: String, 
+  idEjecucion: String, 
+  tipoArchivo: String
+|}
+

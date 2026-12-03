@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp" xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd">
+	<flow name="post-archivosFlow" doc:id="75edfd9a-45b8-4b8f-8d0c-2bcc06d11d4e">
+
+    <choice>
+        <when expression="#[isEmpty(payload.nombreArchivo default '') or&#10;            isEmpty(payload.proveedor default '') or&#10;            isEmpty(payload.contenido default '')]">
+            <raise-error
+                type="VALIDATION:INVALID_INPUT"
+                description="Faltan campos obligatorios." />
+        </when>
+    </choice>
+    <set-variable
+    variableName="nombreArchivo"
+    value="#[payload.nombreArchivo as String]" />
+
+<set-variable
+    variableName="proveedor"
+    value="#[upper(payload.proveedor) as String]" />
+
+<set-variable
+    variableName="contenido"
+    value="#[payload.contenido as String]" />
+
+<!-- [STUDIO:"Set Variable"]<set-variable
+    variableName="directorioProveedor"
+    value="#[output application/java &#45;&#45;- (p('ftp.directory') as String) ++ '/' ++ (vars.proveedor as String)&#93;" /> [STUDIO] -->
+
+<!-- [STUDIO:"Set Variable"]<set-variable
+    variableName="rutaTemporal"
+    value="#[vars.directorioProveedor ++ '/.' ++ vars.nombreArchivo ++ '.tmp'&#93;" /> [STUDIO] -->
+
+<!-- [STUDIO:"Set Variable"]<set-variable
+    variableName="rutaFinal"
+    value="#[vars.directorioProveedor ++ '/' ++ vars.nombreArchivo&#93;" /> [STUDIO] -->
+    
+    <ee:transform doc:name="Construir rutas FTP">
+    <ee:variables>
+        <ee:set-variable variableName="directorioProveedor"><![CDATA[%dw 2.0
+output application/java
+---
+(p("ftp.directory") as String) ++ "/" ++ (vars.proveedor as String)]]></ee:set-variable>
+
+        <ee:set-variable variableName="rutaTemporal"><![CDATA[%dw 2.0
+output application/java
+var directorio = (p("ftp.directory") as String) ++ "/" ++ (vars.proveedor as String)
+---
+directorio ++ "/." ++ (vars.nombreArchivo as String) ++ ".tmp"]]></ee:set-variable>
+
+        <ee:set-variable variableName="rutaFinal"><![CDATA[%dw 2.0
+output application/java
+var directorio = (p("ftp.directory") as String) ++ "/" ++ (vars.proveedor as String)
+---
+directorio ++ "/" ++ (vars.nombreArchivo as String)]]></ee:set-variable>
+    </ee:variables>
+</ee:transform>
+
+    <set-payload
+    value="#[vars.contenido as Binary {encoding: 'UTF-8'}]"
+    mimeType="application/octet-stream" />
+
+<logger level="INFO" doc:name="Logger" doc:id="449b5613-47d0-4ee0-bdbd-10eb48d7c28f" message="#['RUTA TEMPORAL: ' ++ vars.rutaTemporal ++ ' | RUTA FINAL: ' ++ vars.rutaFinal]"/>
+		<ftp:write
+    config-ref="FTP_Config"
+    path="#[vars.rutaTemporal]"
+    createParentDirectories="true"
+    mode="OVERWRITE" />
+
+<ftp:move
+    config-ref="FTP_Config"
+    sourcePath="#[vars.rutaTemporal]"
+    targetPath="#[vars.directorioProveedor]"
+    renameTo="#[vars.nombreArchivo]"
+    overwrite="true" />
+
+    <set-payload value="#[{
+        estado: 'GUARDADO',
+        proveedor: vars.proveedor,
+        nombreArchivo: vars.nombreArchivo,
+        mensaje: 'Archivo guardado correctamente'
+    }]" />
+
+    <set-variable variableName="httpStatus" value="201" />
+
+</flow>
+</mule>
