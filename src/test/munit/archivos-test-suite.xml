@@ -1,0 +1,397 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+    xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+    xmlns:file="http://www.mulesoft.org/schema/mule/file"
+    xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+    xmlns="http://www.mulesoft.org/schema/mule/core"
+    xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+        http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd
+        http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
+        http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd">
+
+    <munit:config name="archivos-test-suite.xml"/>
+
+  <munit:test name="archivos-main-test"
+    description="Valida el flujo principal de la API">
+
+    <munit:execution>
+        <munit:set-event>
+            <munit:payload value="#['']"/>
+        </munit:set-event>
+
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:payload value="#['API principal ejecutada']"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+
+</munit:test>
+
+    <munit:test name="archivos-console-test"
+        description="Ejecuta la consola de APIkit">
+        <munit:execution>
+            <munit-tools:mock-when processor="apikit:console">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <munit:set-event>
+                <munit:payload value="#['']"/>
+            </munit:set-event>
+
+            <flow-ref name="archivos-sapi-console"/>
+        </munit:execution>
+    </munit:test>
+
+<munit:test name="archivos-resource-test"
+    description="Ejecuta el recurso POST generado por APIkit">
+
+    <munit:execution>
+        <munit:set-event>
+            <munit:payload value="#[{
+                operacion: 'INICIAR',
+                idEjecucion: 'TEST-001',
+                nombreArchivo: 'archivo.txt',
+                proveedor: 'ALTAN',
+                contenido: 'contenido de prueba'
+            }]"/>
+        </munit:set-event>
+
+        <flow-ref name="post:\archivos:application\json:archivos-sapi-config"/>
+    </munit:execution>
+
+</munit:test>
+
+    <munit:test name="archivos-ftp-iniciar-test"
+        description="Prueba la creación de archivo temporal FTP">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'INICIAR',
+                    idEjecucion: 'TEST-FTP-001',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    contenido: 'contenido inicial'
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="ftp:write">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+    <munit:test name="archivos-ftp-agregar-test"
+        description="Prueba agregar contenido al temporal FTP">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'AGREGAR',
+                    idEjecucion: 'TEST-FTP-002',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    contenido: 'pagina adicional'
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="ftp:write">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+    <munit:test name="archivos-ftp-finalizar-test"
+        description="Prueba publicar el archivo FTP">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'FINALIZAR',
+                    idEjecucion: 'TEST-FTP-003',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    contenido: 'footer'
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="ftp:write">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <munit-tools:mock-when processor="ftp:move">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+    <!-- LOCAL INICIAR -->
+    <munit:test name="archivos-local-iniciar-test"
+        description="Prueba crear archivo temporal local">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'INICIAR',
+                    idEjecucion: 'TEST-LOCAL-001',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    tipoEntrega: 'local',
+                    contenido: 'contenido inicial'
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="file:write">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+
+    <munit:test name="archivos-local-agregar-test"
+        description="Prueba agregar contenido al temporal local">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'AGREGAR',
+                    idEjecucion: 'TEST-LOCAL-002',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    tipoEntrega: 'local',
+                    contenido: 'pagina adicional'
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="file:write">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+    <munit:test name="archivos-local-finalizar-test"
+        description="Prueba publicar el archivo local">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'FINALIZAR',
+                    idEjecucion: 'TEST-LOCAL-003',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    tipoEntrega: 'local',
+                    contenido: 'footer'
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="file:write">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <munit-tools:mock-when processor="file:move">
+                <munit-tools:then-return>
+                    <munit-tools:payload value="#['']"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+    <munit:test name="archivos-operacion-invalida-test"
+        description="Valida operación no soportada"
+        expectedErrorType="VALIDATION:INVALID_INPUT">
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value="#[{
+                    operacion: 'ELIMINAR',
+                    idEjecucion: 'TEST-INVALID-001',
+                    nombreArchivo: 'archivo.txt',
+                    proveedor: 'ALTAN',
+                    contenido: 'prueba'
+                }]"/>
+            </munit:set-event>
+
+            <flow-ref name="post-archivosFlow"/>
+        </munit:execution>
+    </munit:test>
+
+
+<munit:test name="archivos-console-not-found-test"
+    description="Valida el manejo de error 404 en consola"
+    expectedErrorType="APIKIT:NOT_FOUND">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:console">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:NOT_FOUND"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-console"/>
+    </munit:execution>
+</munit:test>
+
+
+<munit:test name="archivos-ftp-write-error-test"
+    description="Valida el manejo de error al escribir por FTP"
+    expectedErrorType="MULE:ANY">
+
+    <munit:execution>
+        <munit:set-event>
+            <munit:payload value="#[{
+                operacion: 'INICIAR',
+                idEjecucion: 'TEST-FTP-ERROR-001',
+                nombreArchivo: 'archivo.txt',
+                proveedor: 'ALTAN',
+                contenido: 'contenido de prueba'
+            }]"/>
+        </munit:set-event>
+
+        <munit-tools:mock-when processor="ftp:write">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="MULE:ANY"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+
+        <flow-ref name="post-archivosFlow"/>
+    </munit:execution>
+</munit:test>
+
+
+<munit:test name="archivos-main-bad-request-test"
+    description="Valida el manejo de error 400"
+    expectedErrorType="APIKIT:BAD_REQUEST">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:BAD_REQUEST"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+</munit:test>
+
+<munit:test name="archivos-main-not-found-test"
+    description="Valida el manejo de error 404"
+    expectedErrorType="APIKIT:NOT_FOUND">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:NOT_FOUND"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+</munit:test>
+
+<munit:test name="archivos-main-method-not-allowed-test"
+    description="Valida el manejo de error 405"
+    expectedErrorType="APIKIT:METHOD_NOT_ALLOWED">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:METHOD_NOT_ALLOWED"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+</munit:test>
+
+<munit:test name="archivos-main-not-acceptable-test"
+    description="Valida el manejo de error 406"
+    expectedErrorType="APIKIT:NOT_ACCEPTABLE">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:NOT_ACCEPTABLE"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+</munit:test>
+
+<munit:test name="archivos-main-unsupported-media-test"
+    description="Valida el manejo de error 415"
+    expectedErrorType="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:UNSUPPORTED_MEDIA_TYPE"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+</munit:test>
+
+<munit:test name="archivos-main-not-implemented-test"
+    description="Valida el manejo de error 501"
+    expectedErrorType="APIKIT:NOT_IMPLEMENTED">
+    <munit:execution>
+        <munit-tools:mock-when processor="apikit:router">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="APIKIT:NOT_IMPLEMENTED"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+        <flow-ref name="archivos-sapi-main"/>
+    </munit:execution>
+</munit:test>
+
+
+<munit:test name="archivos-ftp-move-error-test"
+    description="Valida el error al publicar el archivo FTP"
+    expectedErrorType="MULE:ANY">
+
+    <munit:execution>
+        <munit:set-event>
+            <munit:payload value="#[{
+                operacion: 'FINALIZAR',
+                idEjecucion: 'TEST-FTP-ERROR-002',
+                nombreArchivo: 'archivo.txt',
+                proveedor: 'ALTAN',
+                contenido: 'footer'
+            }]"/>
+        </munit:set-event>
+
+        <munit-tools:mock-when processor="ftp:write">
+            <munit-tools:then-return>
+                <munit-tools:payload value="#['']"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+
+        <munit-tools:mock-when processor="ftp:move">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="MULE:ANY"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+
+        <flow-ref name="post-archivosFlow"/>
+    </munit:execution>
+</munit:test>
+
+</mule>

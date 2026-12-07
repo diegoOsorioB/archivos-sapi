@@ -1,9 +1,10 @@
 entrega:
   tipo: "ftp"
 
+local:
+  directory: "C:/Users/Diego/conciliacion/salida"
+
 ftp:
   host: "127.0.0.1"
   port: "21"
-  user: "recon"
-  password: "recon123"
   directory: "/conciliacion"

@@ -1,116 +1,184 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
-	xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp" xmlns="http://www.mulesoft.org/schema/mule/core"
-	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
-	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+<mule xmlns:file="http://www.mulesoft.org/schema/mule/file"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
 http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
-http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd">
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd
+http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd">
 
 
 <flow name="post-archivosFlow">
 
-    <!-- Conserva aquí tu HTTP Listener actual -->
-
-    <set-variable variableName="operacion"
-        value="#[upper((message.payload.operacion default '') as String)]" />
+    <set-variable value="#[attributes.headers.'x-correlation-id' default correlationId]" doc:name="Set Variable" doc:id="8dca19c5-bc58-4e9f-b5b5-147f6ecac543" variableName="correlationIdTrace"/>
+		<set-variable variableName="operacion"
+        value="#[upper((message.payload.operacion default '') as String)]" doc:name="operacion"/>
 
     <set-variable variableName="idEjecucion"
-        value="#[(message.payload.idEjecucion default '') as String]" />
+        value="#[(message.payload.idEjecucion default '') as String]" doc:name="idEjecucion"/>
 
     <set-variable variableName="nombreArchivo"
-        value="#[(message.payload.nombreArchivo default '') as String]" />
+        value="#[(message.payload.nombreArchivo default '') as String]" doc:name="nombreArchivo"/>
 
     <set-variable variableName="proveedor"
-        value="#[upper((message.payload.proveedor default '') as String)]" />
+        value="#[upper((message.payload.proveedor default '') as String)]" doc:name="proveedor"/>
 
     <set-variable variableName="contenido"
-        value="#[message.payload.contenido default '']" />
+        value="#[message.payload.contenido default '']" doc:name="contenido"/>
 
-    <logger level="INFO" doc:name="Logger" doc:id="c73508af-24b9-42d6-a737-e2f80cac5d55" message="#[output application/json&#10;    ---&#10;    {&#10;        operacion: vars.operacion,&#10;        idEjecucion: vars.idEjecucion,&#10;        proveedor: vars.proveedor,&#10;        nombreArchivo: vars.nombreArchivo,&#10;        directorioFTP: p('ftp.directory')&#10;    }]"/>
-		<ee:transform doc:name="Construir rutas FTP">
+<ee:transform doc:name="Construir rutas">
     <ee:variables>
-
         <ee:set-variable variableName="directorioProveedor"><![CDATA[
 %dw 2.0
 output application/java
+
+var tipoEntrega = lower(p("entrega.tipo") default "ftp")
+var directorioBase =
+    if (tipoEntrega == "local")
+        p("local.directory")
+    else
+        p("ftp.directory")
 ---
-(p("ftp.directory") as String)
+(directorioBase as String)
     ++ "/"
     ++ vars.proveedor
         ]]></ee:set-variable>
+    </ee:variables>
+</ee:transform>
 
+<ee:transform doc:name="Construir ruta temporal">
+    <ee:variables>
         <ee:set-variable variableName="rutaTemporal"><![CDATA[
 %dw 2.0
 output application/java
 ---
-(p("ftp.directory") as String)
-    ++ "/"
-    ++ vars.proveedor
+vars.directorioProveedor
     ++ "/."
     ++ vars.idEjecucion
     ++ "_"
     ++ vars.nombreArchivo
     ++ ".tmp"
         ]]></ee:set-variable>
-
     </ee:variables>
 </ee:transform>
 
-    <set-payload
+    <logger level="INFO" doc:name="Logger" doc:id="c73508af-24b9-42d6-a737-e2f80cac5d55" message="#[output application/json&#10;---&#10;{&#10;      event: 'SOLICITUD_ARCHIVO_RECIBIDA',&#10;    correlationId: vars.correlationIdTrace,&#10;    idEjecucion: vars.idEjecucion,&#10;    proveedor: vars.proveedor,&#10;    operacion: vars.operacion,&#10;    nombreArchivo: vars.nombreArchivo,&#10;    tipoEntrega: p('entrega.tipo')&#10;}]" />
+		<set-payload
         value="#[vars.contenido as Binary {encoding: 'UTF-8'}]"
         mimeType="application/octet-stream" />
 
-    <choice>
+   <choice doc:name="Seleccionar destino">
 
-        <when expression="#[vars.operacion == 'INICIAR']">
+    <when expression="#[p('entrega.tipo') == 'local']">
 
-            <ftp:write
-                config-ref="FTP_Config"
-                path="#[vars.rutaTemporal]"
-                createParentDirectories="true"
-                mode="OVERWRITE"
-                doc:name="Crear temporal" />
+        <choice>
 
-        </when>
+            <when expression="#[vars.operacion == 'INICIAR']">
+                <file:write
+                    config-ref="File_Config"
+                    path="#[vars.rutaTemporal]"
+                    createParentDirectories="true"
+                    mode="OVERWRITE"
+                    doc:name="Crear temporal local"/>
+            </when>
 
-        <when expression="#[vars.operacion == 'AGREGAR']">
+            <when expression="#[vars.operacion == 'AGREGAR']">
+                <file:write
+                    config-ref="File_Config"
+                    path="#[vars.rutaTemporal]"
+                    createParentDirectories="true"
+                    mode="APPEND"
+                    doc:name="Agregar página local"/>
+            </when>
 
-            <ftp:write
-                config-ref="FTP_Config"
-                path="#[vars.rutaTemporal]"
-                createParentDirectories="true"
-                mode="APPEND"
-                doc:name="Agregar página" />
+            <when expression="#[vars.operacion == 'FINALIZAR']">
 
-        </when>
+                <file:write
+                    config-ref="File_Config"
+                    path="#[vars.rutaTemporal]"
+                    createParentDirectories="true"
+                    mode="APPEND"
+                    doc:name="Agregar footer local"/>
 
-        <when expression="#[vars.operacion == 'FINALIZAR']">
+                <file:move
+						    config-ref="File_Config"
+						    sourcePath="#[vars.rutaTemporal]"
+						    targetPath="#[vars.directorioProveedor]"
+						    renameTo="#[vars.nombreArchivo]"
+						    overwrite="true"
+						    doc:name="Publicar archivo local"/>
 
-            <ftp:write
-                config-ref="FTP_Config"
-                path="#[vars.rutaTemporal]"
-                createParentDirectories="true"
-                mode="APPEND"
-                doc:name="Agregar footer" />
+            </when>
 
-            <ftp:move
-                config-ref="FTP_Config"
-                sourcePath="#[vars.rutaTemporal]"
-                targetPath="#[vars.directorioProveedor]"
-                renameTo="#[vars.nombreArchivo]"
-                overwrite="true"
-                doc:name="Publicar archivo" />
+            <otherwise>
+                <raise-error
+                    type="VALIDATION:INVALID_INPUT"
+                    description="Operación no soportada."/>
+            </otherwise>
 
-        </when>
+        </choice>
 
-        <otherwise>
-            <raise-error
-                type="VALIDATION:INVALID_INPUT"
-                description="Operación no soportada." />
-        </otherwise>
+    </when>
 
-    </choice>
+    <when expression="#[p('entrega.tipo') == 'ftp']">
+
+        <choice>
+
+            <when expression="#[vars.operacion == 'INICIAR']">
+                <ftp:write
+                    config-ref="FTP_Config"
+                    path="#[vars.rutaTemporal]"
+                    createParentDirectories="true"
+                    mode="OVERWRITE"
+                    doc:name="Crear temporal FTP"/>
+            </when>
+
+            <when expression="#[vars.operacion == 'AGREGAR']">
+                <ftp:write
+                    config-ref="FTP_Config"
+                    path="#[vars.rutaTemporal]"
+                    createParentDirectories="true"
+                    mode="APPEND"
+                    doc:name="Agregar página FTP"/>
+            </when>
+
+            <when expression="#[vars.operacion == 'FINALIZAR']">
+
+                <ftp:write
+                    config-ref="FTP_Config"
+                    path="#[vars.rutaTemporal]"
+                    createParentDirectories="true"
+                    mode="APPEND"
+                    doc:name="Agregar footer FTP"/>
+
+                <ftp:move
+                    config-ref="FTP_Config"
+                    sourcePath="#[vars.rutaTemporal]"
+                    targetPath="#[vars.directorioProveedor]"
+                    renameTo="#[vars.nombreArchivo]"
+                    overwrite="true"
+                    doc:name="Publicar archivo FTP"/>
+
+            </when>
+
+            <otherwise>
+                <raise-error
+                    type="VALIDATION:INVALID_INPUT"
+                    description="Operación no soportada."/>
+            </otherwise>
+
+        </choice>
+
+    </when>
+
+    <otherwise>
+        <raise-error
+            type="VALIDATION:INVALID_INPUT"
+            description="Tipo de entrega no soportado. Usa local o ftp."/>
+    </otherwise>
+
+</choice>
 
     <set-payload value="#[{
         estado: 'PROCESADO',

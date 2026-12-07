@@ -1,0 +1,13 @@
+entrega:
+  tipo: "local"
+
+local:
+  directory: "C:/Users/Diego/conciliacion/salida"
+
+  
+ftp:
+  host: ""
+  port: ""
+  user: ""
+  password: ""
+  directory: ""
