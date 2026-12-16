@@ -65,7 +65,7 @@ Los nombres de las propiedades FTP deben corresponder con los placeholders reale
 Desde la raíz del proyecto:
 
 ```bash
-mvn clean test
+mvn clean test "-Dmule.env=local" "-Dmule.key={key}"
 ```
 
 Revisar el resultado MUnit y el reporte de cobertura. Las pruebas que escriben archivos deben utilizar una ruta temporal/de pruebas y limpiar los artefactos cuando corresponda.
