@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<mule xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
-	xmlns:file="http://www.mulesoft.org/schema/mule/file" xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
-	xmlns="http://www.mulesoft.org/schema/mule/core"
-	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+<mule xmlns:api-gateway="http://www.mulesoft.org/schema/mule/api-gateway"
+	xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties" xmlns:file="http://www.mulesoft.org/schema/mule/file"
+	xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
 http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
 http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
-http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd">
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd
+http://www.mulesoft.org/schema/mule/api-gateway http://www.mulesoft.org/schema/mule/api-gateway/current/mule-api-gateway.xsd">
 	
 	
 	<ftp:config name="FTP_Config">
@@ -14,12 +15,12 @@ http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/sc
         host="${ftp.host}"
         port="${ftp.port}"
         username="${secure::ftp.user}"
-        password="${secure::ftp.password}" responseTimeout="30" remoteVerificationEnabled="false"/>
+        password="${secure::ftp.password}" responseTimeout="400" remoteVerificationEnabled="false"/>
 </ftp:config>
 	<configuration-properties doc:name="Configuration properties" doc:id="cea76e2b-6b7e-4152-89a9-fd925fa39795" file="config/${mule.env}-properties.yaml" />
 	<file:config name="File_Config" doc:name="File Config" doc:id="79cfeca8-4604-458b-8d60-0f9580f09ab5" >
 		<file:connection workingDir="${user.home}" />
 	</file:config>
-	<secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="fb7d74a2-ab61-4c63-9765-05fdd93bc821" file="config/${mule.env}-properties.yaml" key="${mule.key}" />
+	<secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="fb7d74a2-ab61-4c63-9765-05fdd93bc821" file="secure_config/secure-${mule.env}-properties.yaml" key="${mule.key}" />
 	
 </mule>

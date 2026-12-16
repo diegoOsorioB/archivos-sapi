@@ -1,13 +1,23 @@
 entrega:
-  tipo: "local"
+  tipo: "ftp"
+
+http:
+  host: "0.0.0.0"
+  port: "8083"
+
+api:
+  id: "21349846"
+ 
 
 local:
-  directory: "C:/Users/Diego/conciliacion/salida"
+  directory: "${user.home}/conciliacion/salida"
 
+archivos:
+  reintentos:
+    max: "2"
+    esperaMs: "1000"
   
 ftp:
-  host: ""
-  port: ""
-  user: ""
-  password: ""
-  directory: ""
+  host: "localhost"
+  port: "21"
+  directory: "/conciliacion"

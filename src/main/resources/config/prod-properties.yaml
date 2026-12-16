@@ -1,0 +1,20 @@
+api:
+  id: "21349846"
+  
+ 
+  
+entrega:
+  tipo: "ftp"
+
+local:
+  directory: "conciliacion/salida"
+
+ftp:
+  host: "160.34.220.5"
+  port: "21"
+  directory: "/conciliacion"
+  
+archivos:
+  reintentos:
+    max: "2"
+    esperaMs: "1000"

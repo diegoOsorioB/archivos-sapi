@@ -11,14 +11,16 @@ http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/fil
 
 <flow name="post-archivosFlow">
 
-    <set-variable value="#[attributes.headers.'x-correlation-id' default correlationId]" doc:name="Set Variable" doc:id="8dca19c5-bc58-4e9f-b5b5-147f6ecac543" variableName="correlationIdTrace"/>
+    <set-variable value="#[attributes.headers.'x-correlation-id' default correlationId]" doc:name="correlationIdTrace" doc:id="8dca19c5-bc58-4e9f-b5b5-147f6ecac543" variableName="correlationIdTrace"/>
 		<set-variable variableName="operacion"
         value="#[upper((message.payload.operacion default '') as String)]" doc:name="operacion"/>
 
     <set-variable variableName="idEjecucion"
         value="#[(message.payload.idEjecucion default '') as String]" doc:name="idEjecucion"/>
 
-    <set-variable variableName="nombreArchivo"
+    <set-variable value="#[(message.payload.tipoArchivo default '') as String]" doc:name="tipoArchivo" doc:id="b766bb45-5ae2-4618-8d1b-2e72b1348802" variableName="tipoArchivo"/>
+		<set-variable value="#[(message.payload.numeroPagina default 0) as Number]" doc:name="numeroPagina" doc:id="1f701bea-afa8-45b2-81ec-12ce8b1ba785" variableName="numeroPagina"/>
+		<set-variable variableName="nombreArchivo"
         value="#[(message.payload.nombreArchivo default '') as String]" doc:name="nombreArchivo"/>
 
     <set-variable variableName="proveedor"
@@ -27,13 +29,46 @@ http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/fil
     <set-variable variableName="contenido"
         value="#[message.payload.contenido default '']" doc:name="contenido"/>
 
-<ee:transform doc:name="Construir rutas">
+<choice doc:name="Validar solicitud de archivo">
+
+    <when expression="#[
+        isEmpty(trim(vars.idEjecucion))
+        or (vars.operacion == 'AGREGAR' and vars.numeroPagina &lt; 2)
+        or (vars.operacion == 'INICIAR' and vars.numeroPagina != 1)
+        or isEmpty(trim(vars.proveedor))
+        
+        or isEmpty(trim(vars.nombreArchivo))
+        or (
+            vars.operacion != 'FINALIZAR'
+            and isEmpty(trim(vars.contenido as String))
+        )
+        or not (vars.idEjecucion matches /^[A-Za-z0-9_-]{1,80}$/)
+        or not (vars.proveedor matches /^[A-Z0-9_-]{1,30}$/)
+        or not (vars.nombreArchivo matches /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)
+        or (vars.nombreArchivo contains '..')
+        or not (
+            vars.operacion == 'INICIAR'
+            or vars.operacion == 'AGREGAR'
+            or vars.operacion == 'FINALIZAR'
+        )
+    ]">
+
+        <raise-error
+            type="VALIDATION:INVALID_INPUT"
+            description="Los datos de la solicitud de archivo son inválidos."/>
+
+    </when>
+
+</choice>
+
+<set-variable value="#[lower((vars.tipoEntregaOverride default p('entrega.tipo')) as String)]" doc:name="tipoEntrega" doc:id="5a00f363-efb6-4be9-8ad2-0c05aa7b12be" variableName="tipoEntrega" />
+		<ee:transform doc:name="Construir rutas">
     <ee:variables>
         <ee:set-variable variableName="directorioProveedor"><![CDATA[
 %dw 2.0
 output application/java
 
-var tipoEntrega = lower(p("entrega.tipo") default "ftp")
+var tipoEntrega = vars.tipoEntrega
 var directorioBase =
     if (tipoEntrega == "local")
         p("local.directory")
@@ -63,53 +98,42 @@ vars.directorioProveedor
     </ee:variables>
 </ee:transform>
 
-    <logger level="INFO" doc:name="Logger" doc:id="c73508af-24b9-42d6-a737-e2f80cac5d55" message="#[output application/json&#10;---&#10;{&#10;      event: 'SOLICITUD_ARCHIVO_RECIBIDA',&#10;    correlationId: vars.correlationIdTrace,&#10;    idEjecucion: vars.idEjecucion,&#10;    proveedor: vars.proveedor,&#10;    operacion: vars.operacion,&#10;    nombreArchivo: vars.nombreArchivo,&#10;    tipoEntrega: p('entrega.tipo')&#10;}]" />
+    <set-variable value="#[vars.idEjecucion&#10;        ++ '_'&#10;        ++ vars.proveedor&#10;        ++ '_'&#10;        ++ vars.tipoArchivo&#10;        ++ '_'&#10;        ++ vars.numeroPagina as String]" doc:name="claveBloque" doc:id="f2f211b5-9a41-4218-9226-5d5d93fda2e2" variableName="claveBloque"/>
+		<logger level="INFO" doc:name="Logger" doc:id="c73508af-24b9-42d6-a737-e2f80cac5d55" message="#[output application/json&#10;---&#10;{&#10;      event: 'SOLICITUD_ARCHIVO_RECIBIDA',&#10;    correlationId: vars.correlationIdTrace,&#10;    idEjecucion: vars.idEjecucion,&#10;    proveedor: vars.proveedor,&#10;    operacion: vars.operacion,&#10;    nombreArchivo: vars.nombreArchivo,&#10;    tipoEntrega: vars.tipoEntrega&#10;}]" />
 		<set-payload
         value="#[vars.contenido as Binary {encoding: 'UTF-8'}]"
         mimeType="application/octet-stream" />
 
    <choice doc:name="Seleccionar destino">
 
-    <when expression="#[p('entrega.tipo') == 'local']">
+    <when expression="#[vars.tipoEntrega ==  'local']">
 
         <choice>
 
             <when expression="#[vars.operacion == 'INICIAR']">
-                <file:write
-                    config-ref="File_Config"
-                    path="#[vars.rutaTemporal]"
-                    createParentDirectories="true"
-                    mode="OVERWRITE"
-                    doc:name="Crear temporal local"/>
-            </when>
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful" doc:id="c7763097-5769-4dc2-8949-1c4ea0b1ab9e" millisBetweenRetries="${archivos.reintentos.esperaMs}">
+							<file:write config-ref="File_Config" path="#[vars.rutaTemporal]" createParentDirectories="true" mode="OVERWRITE" doc:name="Crear temporal local" />
+						</until-successful>
+            
+</when>
 
             <when expression="#[vars.operacion == 'AGREGAR']">
-                <file:write
-                    config-ref="File_Config"
-                    path="#[vars.rutaTemporal]"
-                    createParentDirectories="true"
-                    mode="APPEND"
-                    doc:name="Agregar página local"/>
-            </when>
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful" doc:id="47bcc308-b24c-491e-85fa-6bc1b3603748" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<file:write config-ref="File_Config" path="#[vars.rutaTemporal]" createParentDirectories="true" mode="APPEND" doc:name="Agregar página local" />
+						</until-successful>
+            
+</when>
 
             <when expression="#[vars.operacion == 'FINALIZAR']">
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful" doc:id="304ec039-3720-4dc7-b1e5-d190de2854d8" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<file:write config-ref="File_Config" path="#[vars.rutaTemporal]" createParentDirectories="true" mode="APPEND" doc:name="Agregar footer local" />
+						</until-successful>
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful1" doc:id="863d514f-3e74-42d6-b636-37f1a4293980" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<file:move doc:name="Publicar archivo local" doc:id="3720f74e-f417-43f8-8dee-983b1d8dd120" config-ref="File_Config" sourcePath="#[vars.rutaTemporal]" targetPath="#[vars.directorioProveedor]" overwrite="true" renameTo="#[vars.nombreArchivo]" />
+						</until-successful>
 
-                <file:write
-                    config-ref="File_Config"
-                    path="#[vars.rutaTemporal]"
-                    createParentDirectories="true"
-                    mode="APPEND"
-                    doc:name="Agregar footer local"/>
-
-                <file:move
-						    config-ref="File_Config"
-						    sourcePath="#[vars.rutaTemporal]"
-						    targetPath="#[vars.directorioProveedor]"
-						    renameTo="#[vars.nombreArchivo]"
-						    overwrite="true"
-						    doc:name="Publicar archivo local"/>
-
-            </when>
+            
+</when>
 
             <otherwise>
                 <raise-error
@@ -121,46 +145,35 @@ vars.directorioProveedor
 
     </when>
 
-    <when expression="#[p('entrega.tipo') == 'ftp']">
+    <when expression="#[vars.tipoEntrega ==  'ftp']">
 
         <choice>
 
             <when expression="#[vars.operacion == 'INICIAR']">
-                <ftp:write
-                    config-ref="FTP_Config"
-                    path="#[vars.rutaTemporal]"
-                    createParentDirectories="true"
-                    mode="OVERWRITE"
-                    doc:name="Crear temporal FTP"/>
-            </when>
+						<logger level="INFO" doc:name="Confirmar escritura FTP" doc:id="bf98f8f9-7c42-49a6-8a2a-c97c6ec0197a" message="#[output application/json&#10;    ---&#10;    {&#10;        event: 'FTP_ESCRITURA_CONFIRMADA',&#10;        idEjecucion: vars.idEjecucion,&#10;        proveedor: vars.proveedor,&#10;        pagina: vars.numeroPagina,&#10;        operacion: vars.operacion,&#10;        ruta: vars.rutaTemporal&#10;    }]"/>
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful" doc:id="aecc8270-499b-415b-941b-3946b5c3c3c0" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<ftp:write config-ref="FTP_Config" path="#[vars.rutaTemporal]" createParentDirectories="true" mode="OVERWRITE" doc:name="Crear temporal FTP" />
+						</until-successful>
+            
+</when>
 
             <when expression="#[vars.operacion == 'AGREGAR']">
-                <ftp:write
-                    config-ref="FTP_Config"
-                    path="#[vars.rutaTemporal]"
-                    createParentDirectories="true"
-                    mode="APPEND"
-                    doc:name="Agregar página FTP"/>
-            </when>
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful" doc:id="ba919e15-b02a-45bf-8a9c-3c06fea34509" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<ftp:write config-ref="FTP_Config" path="#[vars.rutaTemporal]" createParentDirectories="true" mode="APPEND" doc:name="Agregar página FTP" />
+						</until-successful>
+            
+</when>
 
             <when expression="#[vars.operacion == 'FINALIZAR']">
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful" doc:id="4803429a-969e-476f-bc4a-8a544a3b8f27" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<ftp:write config-ref="FTP_Config" path="#[vars.rutaTemporal]" createParentDirectories="true" mode="APPEND" doc:name="Agregar footer FTP" />
+						</until-successful>
+						<until-successful maxRetries="${archivos.reintentos.max}" doc:name="Until Successful1" doc:id="12296681-b266-42df-ab11-fe9e81d23c15" millisBetweenRetries="${archivos.reintentos.esperaMs}" >
+							<ftp:move doc:name="Publicar archivo FTP" doc:id="d73f20ed-63fe-4772-b6ec-fbca08757c9c" config-ref="FTP_Config" sourcePath="#[vars.rutaTemporal]" targetPath="#[vars.directorioProveedor]" overwrite="true" renameTo="#[vars.nombreArchivo]" />
+						</until-successful>
 
-                <ftp:write
-                    config-ref="FTP_Config"
-                    path="#[vars.rutaTemporal]"
-                    createParentDirectories="true"
-                    mode="APPEND"
-                    doc:name="Agregar footer FTP"/>
-
-                <ftp:move
-                    config-ref="FTP_Config"
-                    sourcePath="#[vars.rutaTemporal]"
-                    targetPath="#[vars.directorioProveedor]"
-                    renameTo="#[vars.nombreArchivo]"
-                    overwrite="true"
-                    doc:name="Publicar archivo FTP"/>
-
-            </when>
+            
+</when>
 
             <otherwise>
                 <raise-error
@@ -174,20 +187,15 @@ vars.directorioProveedor
 
     <otherwise>
         <raise-error
-            type="VALIDATION:INVALID_INPUT"
+            type="CONFIGURATION:INVALID_DELIVERY_TYPE"
             description="Tipo de entrega no soportado. Usa local o ftp."/>
     </otherwise>
 
 </choice>
 
-    <set-payload value="#[{
-        estado: 'PROCESADO',
-        operacion: vars.operacion,
-        proveedor: vars.proveedor,
-        nombreArchivo: vars.nombreArchivo
-    }]" />
+    <set-payload value="#[{&#10;    idEjecucion: vars.idEjecucion,&#10;    proveedor: vars.proveedor,&#10;    operacion: vars.operacion,&#10;    tipoArchivo: vars.tipoArchivo,&#10;    nombreArchivo: vars.nombreArchivo,&#10;    estado: 'GUARDADO',&#10;    destino: vars.tipoEntrega,&#10;    mensaje: 'Archivo guardado correctamente.'&#10;}]" />
 
-    <set-variable variableName="httpStatus" value="#[200]" />
+    <set-variable variableName="httpStatus" value="#[201]" />
 
 </flow>
 
